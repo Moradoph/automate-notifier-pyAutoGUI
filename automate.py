@@ -1,0 +1,86 @@
+import pyautogui as pa
+import pyperclip as pc
+import pygetwindow
+import requests
+import time
+
+BACKEND_API = 'http://localhost:6003/api'
+ADDFRIEND_PATH = './assets/addFriends.png'
+SEARCHBAR_PATH = './assets/searchGroup.png'
+SENDINGFIELD_PATH = './assets/sendingField.png'
+
+target_title = "LINE"
+while(True):
+  response = requests.get(f'{BACKEND_API}/message/send')
+  messages = response.json()
+  if isinstance(messages, list) and len(messages) == 0:
+    time.sleep(15)
+  else: 
+    windows = [w for w in pygetwindow.getWindowsWithTitle(target_title) if w.title == target_title]
+    if windows:
+      win = windows[0]
+      win.activate()
+      # win.maximize()
+      win.restore()
+      time.sleep(1)
+
+      for message in messages:
+        for group in message['group']:
+          location = pa.locateOnScreen(ADDFRIEND_PATH, confidence=0.9)
+          if location:
+            center_x, center_y = pa.center(location)
+            
+            target_x = center_x
+            target_y = center_y + 53
+            
+            pa.moveTo(target_x, target_y, duration=0.01)
+            pa.click()
+          else:
+            print('addFriend button not found!')
+
+          time.sleep(0.6)
+
+          location = pa.locateOnScreen(SEARCHBAR_PATH, confidence=0.9)
+
+          if location:
+            center_x, center_y = pa.center(location)
+            
+            pa.moveTo(center_x, center_y, duration=0.01)
+            pa.click()
+            
+            time.sleep(0.1)
+            
+            pc.copy("[BEERTHIP001]")
+            # pc.copy(group)
+            pa.hotkey('ctrl', 'v')
+            
+            time.sleep(0.6)
+            
+            select_y = center_y + 81
+            
+            pa.moveTo(center_x, select_y, duration=0.01)
+            pa.click()
+          else:
+            print('searchGroup not found!')
+            
+          location = pa.locateOnScreen(SENDINGFIELD_PATH, confidence=0.9)
+
+          if location:
+            center_x, center_y = pa.center(location)
+
+            target_y = center_y - 77
+            pa.moveTo(center_x, target_y, duration=0.01)
+            pa.click()
+            
+            # pc.copy('This is message from pyAutoGUI')
+            pc.copy(message['body'])
+            pa.hotkey('ctrl', 'v')
+            pa.press('enter')
+          else:
+            print('sendingField not found!')
+      win.minimize()
+      response.post(f'{BACKEND_API}/message/send')
+    else: 
+      print('Line not found')
+  
+  
