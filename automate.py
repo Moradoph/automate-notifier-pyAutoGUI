@@ -3,30 +3,54 @@ import pyperclip as pc
 import pygetwindow
 import requests
 import time
+import logging
+
+logging.basicConfig(
+  level = logging.INFO,
+  format = '%(asctime)s - %(levelname)s - %(message)s',
+  handlers = [
+    logging.FileHandler('automate.log', encoding='utf-8'),
+    logging.StreamHandler()
+  ]
+)
+
+logger = logging.getLogger(__name__)
 
 BACKEND_API = 'http://localhost:6003/api'
 ADDFRIEND_PATH = './assets/addFriends.png'
 SEARCHBAR_PATH = './assets/searchGroup.png'
 SENDINGFIELD_PATH = './assets/sendingField.png'
 
+target_title = "LINE"
+
+def find_line_window():
+  try:
+    windows = [w for w in pygetwindow.getWindowsWithTitle(target_title) if w.title == target_title]
+    if windows:
+      win = windows[0]
+      win.activate()
+      # win.maximize()
+      win.restore()
+      time.sleep(1)
+      return win
+    else:
+      logger.warning('LINE window found and activated')
+      return None
+  except Exception as e:
+    logger.error(f'Error finding LINE window: {str(e)}')
+    return None
+    
 def main():
-  target_title = "LINE"
   while(True):
     response = requests.get(f'{BACKEND_API}/message/send')
     messages = response.json()
     if isinstance(messages, list) and len(messages) == 0:
       time.sleep(15)
     else: 
-      windows = [w for w in pygetwindow.getWindowsWithTitle(target_title) if w.title == target_title]
-      if windows:
-        win = windows[0]
-        win.activate()
-        # win.maximize()
-        win.restore()
-        time.sleep(1)
-
+      win = find_line_window()
+      if win:
         for message in messages:
-          for group in message['group']:
+          for _ in message['group']:
             location = pa.locateOnScreen(ADDFRIEND_PATH, confidence=0.9)
             if location:
               center_x, center_y = pa.center(location)
