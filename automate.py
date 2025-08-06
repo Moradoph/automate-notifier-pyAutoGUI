@@ -10,7 +10,6 @@ logging.basicConfig(
   level = logging.INFO,
   format = '%(asctime)s - %(levelname)s - %(message)s',
   handlers = [
-    logging.FileHandler('automate.log', encoding='utf-8'),
     logging.StreamHandler()
   ]
 )
@@ -61,7 +60,7 @@ def click_chat():
       target_y = center_y + 53
       pa.moveTo(target_x, target_y, duration=0.01)
       pa.click()
-      logger.info('Chat button clicked successfully')
+      # logger.info('Chat button clicked successfully')
       return True
     else:
       logger.warning('Chat button not found')
@@ -113,7 +112,7 @@ def send_message(message_body):
       pa.hotkey('ctrl', 'v')
       pa.press('enter')
       
-      logger.info('Message sent succesfully')
+      # logger.info('Message sent succesfully')
       return True
     else:
       logger.warning('Sending field not found')
@@ -123,16 +122,8 @@ def send_message(message_body):
     logger.error(f'Error sending message: {str(e)}')
     return False
 
-def process_messages():
-  try:
-    response = requests.get(f'{BACKEND_API}/message/send', timeout=10)
-    response.raise_for_status()
-    messages = response.json()
-    
-    if isinstance(messages, list) and len(messages) == 0:
-      # logger.info('No messages to send')
-      return False
-    
+def process_messages(messages):
+  try:   
     logger.info(f'Retrieved {len(messages)} messages to process')
     
     win = find_line_window()
@@ -176,20 +167,26 @@ def process_messages():
     win.minimize()
     return True
   
-  except requests.exceptions.RequestException as e:
-    error_msg = f'API request failed: {str(e)}'
-    logger.error(error_msg)
-    log_to_backend('api_request', error_msg)
-    return False
-  
   except Exception as e:
     error_msg = f'Unexpected error in process_messages: {str(e)}'
     logger.error(error_msg)
     log_to_backend
     return False
-    
-def main():
 
+def get_messages():
+  try:
+    response = requests.get(f'{BACKEND_API}/message/send', timeout=10)
+    response.raise_for_status()
+    messages = response.json()
+    return messages
+  
+  except requests.exceptions.RequestException as e:
+    error_msg = f'API request failed: {str(e)}'
+    logger.error(error_msg)
+    log_to_backend('api_request', error_msg)
+    return None
+  
+def main():
   print(f'AUTOMATE SCRIPT on {datetime.now()}')
   
   error_count = 0
@@ -198,13 +195,22 @@ def main():
   logger.info('Starting Script...')
   while(True):
     try: 
-      if process_messages():
-        error_count = 0
-        time.sleep(15)
+      messages = get_messages()
+      if isinstance(messages, list):
+        if messages == []:
+          pass
+          # logger.info('No messages to send')
+          
+        elif process_messages(messages):
+          error_count = 0
+        else:
+          logger.critical('Stopping script...')
+          break
       else:
         logger.critical('Stopping script...')
         break
       
+      time.sleep(15)
     except Exception as e:
       error_count += 1
       error_msg = f'Unexpected error in main loop: {str(e)}'
