@@ -23,8 +23,9 @@ def load_config():
     logger.error(f'Invalid JSON in config file: {e}')
     sys.exit(1)
 
+pa.FAILSAFE = False
+pa.PAUSE = 0.1
 config = load_config()
-
 logging.basicConfig(
   level = logging.INFO,
   format = '%(asctime)s - %(levelname)s - %(message)s',
@@ -37,14 +38,16 @@ logger = logging.getLogger(__name__)
 
 def log_to_backend(action, message=None):
   try:
-    log_data = {
-      'action': action,
-      'message': message,
-      'source': 'pyAutoGUI' 
-    }
-    requests.post(f'{config['backend_api']}/error-logs/', json=log_data, timeout=5)
+    if not config['debugged_mode']:
+      log_data = {
+        'action': action,
+        'message': message,
+        'source': 'pyAutoGUI' 
+      }
+      requests.post(f'{config['backend_api']}/error-logs/', json=log_data, timeout=5)
+      
   except Exception as e:
-    logger.error(f'Failed to send log to backen: {str(e)}')
+    logger.error(f'Failed to send log to backend: {str(e)}')
     
 def find_line_window():
   try:
@@ -146,13 +149,16 @@ def process_messages(messages):
     for message in messages:
       for group in message['group']:
         try: 
+          if config['debugged_mode']:
+            group = '[TESTING]'
+            
           if not click_chat():
             log_to_backend('click_chat', message='Error Clicking Chat button')
             return False
 
           time.sleep(0.6)
 
-          if not search_group('[BEERTHIP001]'): #! change later
+          if not search_group(group): #! change later
             log_to_backend('search_group', message=f'Error searching group: {group}')
             return False
           
@@ -162,14 +168,15 @@ def process_messages(messages):
           
           
           #? update message state after sent
-          # try:
-          #   response = requests.post(f'{BACKEND_API}/message/{message['_id']}/sent')
-          # except requests.exceptions.RequestException as e:
-          #   error_msg = f'Error sending request to backend POST api/message/:id/sent'
-          #   logger.error(error_msg)
-          #   log_to_backend("update message's state", error_msg)
+          if not config['debugged_mode']:
+            try:
+              response = requests.post(f'{config['backend_api']}/message/{message['_id']}/sent')
+            except requests.exceptions.RequestException as e:
+              error_msg = f'Error sending request to backend POST api/message/:id/sent'
+              logger.error(error_msg)
+              log_to_backend("update message's state", error_msg)
           
-          logger.info(f'Message [{message['_id']} has been sent')
+          logger.info(f'Message [{message['_id']}] has been sent')
             
         except Exception as e:
           error_msg = f'Error proceessing message {group}: {str(e)}'
