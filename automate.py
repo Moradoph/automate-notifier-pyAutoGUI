@@ -68,7 +68,60 @@ def click_chat():
   except Exception as e:
     logger.error(f'Error clicking chat button: {str(e)}')
     return False
-  
+
+def search_group(group_name):
+  try:
+    location = pa.locateOnScreen(SEARCHBAR_PATH, confidence=0.9)
+    if location:
+      center_x, center_y = pa.center(location)
+      pa.moveTo(center_x, center_y)
+      pa.click()
+      
+      time.sleep(0.1)
+      
+      pc.copy(group_name)
+      pa.hotkey('ctrl', 'v')
+      
+      time.sleep(0.6)
+      
+      select_y = center_y + 81
+      
+      pa.moveTo(center_x, select_y, duration=0.01)
+      pa.click()
+      logger.info(f'Group {group_name} searched succesfully')
+      return True
+    else:
+      logger.warning('Search bar not found')
+      return False
+  except Exception as e:
+    logger.error(f'Error searching group {group_name}: {str(e)}')
+    return False
+
+def send_message(message_body):
+  try:
+    location = pa.locateOnScreen(SENDINGFIELD_PATH, confidence=0.9)
+    if location:
+      center_x, center_y = pa.center(location)
+      
+      target_x = center_x
+      target_y = center_y - 77
+      pa.moveTo(target_x, target_y, duration=0.01)
+      pa.click()
+      
+      pc.copy(message_body)
+      pa.hotkey('ctrl', 'v')
+      pa.press('enter')
+      
+      logger.info('Message sent succesfully')
+      return True
+    else:
+      logger.warning('Sending field not found')
+      return False
+    
+  except Exception as e:
+    logger.error(f'Error sending message: {str(e)}')
+    return False
+    
 def main():
   while(True):
     response = requests.get(f'{BACKEND_API}/message/send', timeout=10)
@@ -79,51 +132,22 @@ def main():
       win = find_line_window()
       if win:
         for message in messages:
-          for _ in message['group']:
+          for group in message['group']:
             if not click_chat():
               log_to_backend('click_chat', message='Error Clicking Chat button')
               continue
 
             time.sleep(0.6)
 
-            location = pa.locateOnScreen(SEARCHBAR_PATH, confidence=0.9)
-
-            if location:
-              center_x, center_y = pa.center(location)
-              
-              pa.moveTo(center_x, center_y, duration=0.01)
-              pa.click()
-              
-              time.sleep(0.1)
-              
-              pc.copy("[BEERTHIP001]")
-              # pc.copy(group)
-              pa.hotkey('ctrl', 'v')
-              
-              time.sleep(0.6)
-              
-              select_y = center_y + 81
-              
-              pa.moveTo(center_x, select_y, duration=0.01)
-              pa.click()
-            else:
-              print('searchGroup not found!')
-              
-            location = pa.locateOnScreen(SENDINGFIELD_PATH, confidence=0.9)
-
-            if location:
-              center_x, center_y = pa.center(location)
-
-              target_y = center_y - 77
-              pa.moveTo(center_x, target_y, duration=0.01)
-              pa.click()
-              
-              # pc.copy('This is message from pyAutoGUI')
-              pc.copy(message['body'])
-              pa.hotkey('ctrl', 'v')
-              pa.press('enter')
-            else:
-              print('sendingField not found!')
+            if not search_group('[BEERTHIP001]'): #! change later
+              log_to_backend('search_group', message=f'Error searching group: {group}')
+              continue
+            
+            if not send_message(message['body']):
+              log_to_backend('send_message', message=f'Error sending message: {message['_id']}')
+              continue
+             
+            logger.info(f'Message {message['_id']} has been sent to {group} successfully')
         win.minimize()
         response.post(f'{BACKEND_API}/message/send')
       else: 
