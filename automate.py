@@ -4,6 +4,7 @@ import pygetwindow
 import requests
 import time
 import logging
+from datetime import datetime
 
 logging.basicConfig(
   level = logging.INFO,
@@ -121,38 +122,100 @@ def send_message(message_body):
   except Exception as e:
     logger.error(f'Error sending message: {str(e)}')
     return False
+
+def process_messages():
+  try:
+    response = requests.get(f'{BACKEND_API}/message/send', timeout=10)
+    response.raise_for_status()
+    messages = response.json()
+    
+    if isinstance(messages, list) and len(messages) == 0:
+      # logger.info('No messages to send')
+      return False
+    
+    logger.info(f'Retrieved {len(messages)} messages to process')
+    
+    win = find_line_window()
+    if not win:
+      log_to_backend('find_window', message='LINE window not found')
+      return False
+
+    for message in messages:
+      for group in message['group']:
+        try: 
+          if not click_chat():
+            log_to_backend('click_chat', message='Error Clicking Chat button')
+            return False
+
+          time.sleep(0.6)
+
+          if not search_group('[BEERTHIP001]'): #! change later
+            log_to_backend('search_group', message=f'Error searching group: {group}')
+            return False
+          
+          if not send_message(message['body']):
+            log_to_backend('send_message', message=f'Error sending message: {message['_id']}')
+            return False
+          
+          logger.info(f'Message {message['_id']} has been sent to {group} successfully')
+          
+          #? update message state after sent
+          # try:
+          #   response = requests.post(f'{BACKEND_API}/message/{message['_id']}/sent')
+          # except requests.exceptions.RequestException as e:
+          #   error_msg = f'Error sending request to backend POST api/message/:id/sent'
+          #   logger.error(error_msg)
+          #   log_to_backend("update message's state", error_msg)
+            
+        except Exception as e:
+          error_msg = f'Error proceessing message {group}: {str(e)}'
+          logger.error(error_msg)
+          log_to_backend('process_message', error_msg)
+          continue
+        
+    win.minimize()
+    return True
+  
+  except requests.exceptions.RequestException as e:
+    error_msg = f'API request failed: {str(e)}'
+    logger.error(error_msg)
+    log_to_backend('api_request', error_msg)
+    return False
+  
+  except Exception as e:
+    error_msg = f'Unexpected error in process_messages: {str(e)}'
+    logger.error(error_msg)
+    log_to_backend
+    return False
     
 def main():
+
+  print(f'AUTOMATE SCRIPT on {datetime.now()}')
+  
+  error_count = 0
+  max_consecutive_errors = 1
+  
+  logger.info('Starting Script...')
   while(True):
-    response = requests.get(f'{BACKEND_API}/message/send', timeout=10)
-    messages = response.json()
-    if isinstance(messages, list) and len(messages) == 0:
-      time.sleep(15)
-    else: 
-      win = find_line_window()
-      if win:
-        for message in messages:
-          for group in message['group']:
-            if not click_chat():
-              log_to_backend('click_chat', message='Error Clicking Chat button')
-              continue
+    try: 
+      if process_messages():
+        error_count = 0
+        time.sleep(15)
+      else:
+        logger.critical('Stopping script...')
+        break
+      
+    except Exception as e:
+      error_count += 1
+      error_msg = f'Unexpected error in main loop: {str(e)}'
+      logger.error(error_msg)
 
-            time.sleep(0.6)
-
-            if not search_group('[BEERTHIP001]'): #! change later
-              log_to_backend('search_group', message=f'Error searching group: {group}')
-              continue
+      log_to_backend('main_loop_error', message=error_msg)
+      
+      if error_count >= max_consecutive_errors:
+        logger.critical(f'Too many consecutive errors ({error_count}). Stopping script')
+        break
             
-            if not send_message(message['body']):
-              log_to_backend('send_message', message=f'Error sending message: {message['_id']}')
-              continue
-             
-            logger.info(f'Message {message['_id']} has been sent to {group} successfully')
-        win.minimize()
-        response.post(f'{BACKEND_API}/message/send')
-      else: 
-        print('Line not found')
-        
 if __name__ == '__main__':
   main()
   
