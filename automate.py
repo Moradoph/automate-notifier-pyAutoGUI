@@ -4,7 +4,26 @@ import pygetwindow
 import requests
 import time
 import logging
+import os
+import sys
+import json
 from datetime import datetime
+
+def load_config():
+  config_path = os.getenv('CONFIG_PATH', './config.json')
+  try:
+    with open(config_path, 'r', encoding='utf-8') as f:
+      return json.load(f)
+    
+  except FileNotFoundError:
+    logger.error(f'Config file not found at {config_path}')
+    sys.exit(1)
+  
+  except json.JSONDecodeError as e:
+    logger.error(f'Invalid JSON in config file: {e}')
+    sys.exit(1)
+
+config = load_config()
 
 logging.basicConfig(
   level = logging.INFO,
@@ -16,13 +35,6 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
-BACKEND_API = 'http://localhost:6003/api'
-ADDFRIEND_PATH = './assets/addFriends.png'
-SEARCHBAR_PATH = './assets/searchGroup.png'
-SENDINGFIELD_PATH = './assets/sendingField.png'
-
-target_title = "LINE"
-
 def log_to_backend(action, message=None):
   try:
     log_data = {
@@ -30,13 +42,13 @@ def log_to_backend(action, message=None):
       'message': message,
       'source': 'pyAutoGUI' 
     }
-    requests.post(f'{BACKEND_API}/error-logs/', json=log_data, timeout=5)
+    requests.post(f'{config['backend_api']}/error-logs/', json=log_data, timeout=5)
   except Exception as e:
     logger.error(f'Failed to send log to backen: {str(e)}')
     
 def find_line_window():
   try:
-    windows = [w for w in pygetwindow.getWindowsWithTitle(target_title) if w.title == target_title]
+    windows = [w for w in pygetwindow.getWindowsWithTitle(config['target_window']) if w.title == config['target_window']]
     if windows:
       win = windows[0]
       win.activate()
@@ -53,12 +65,12 @@ def find_line_window():
 
 def click_chat():
   try:
-    location = pa.locateOnScreen(ADDFRIEND_PATH, confidence=0.9)
+    location = pa.locateOnScreen(config['assets']['addfriend_path'], confidence=config['confidence'])
     if location:
       center_x, center_y = pa.center(location)
       target_x = center_x
-      target_y = center_y + 53
-      pa.moveTo(target_x, target_y, duration=0.01)
+      target_y = center_y + config['offsets']['addfriend_y']
+      pa.moveTo(target_x, target_y, duration=config['delays']['move_duration'])
       pa.click()
       # logger.info('Chat button clicked successfully')
       return True
@@ -71,7 +83,7 @@ def click_chat():
 
 def search_group(group_name):
   try:
-    location = pa.locateOnScreen(SEARCHBAR_PATH, confidence=0.9)
+    location = pa.locateOnScreen(config['assets']['searchbar_path'], confidence=config['confidence'])
     if location:
       center_x, center_y = pa.center(location)
       pa.moveTo(center_x, center_y)
@@ -84,11 +96,11 @@ def search_group(group_name):
       
       time.sleep(0.6)
       
-      select_y = center_y + 81
+      select_y = center_y + config['offsets']['search_select_y']
       
-      pa.moveTo(center_x, select_y, duration=0.01)
+      pa.moveTo(center_x, select_y, duration=config['delays']['move_duration'])
       pa.click()
-      logger.info(f'Group {group_name} searched succesfully')
+      # logger.info(f'Group {group_name} searched succesfully')
       return True
     else:
       logger.warning('Search bar not found')
@@ -99,13 +111,13 @@ def search_group(group_name):
 
 def send_message(message_body):
   try:
-    location = pa.locateOnScreen(SENDINGFIELD_PATH, confidence=0.9)
+    location = pa.locateOnScreen(config['assets']['sendingfield_path'], confidence=config['confidence'])
     if location:
       center_x, center_y = pa.center(location)
       
       target_x = center_x
-      target_y = center_y - 77
-      pa.moveTo(target_x, target_y, duration=0.01)
+      target_y = center_y + config['offsets']['sendingfield_y']
+      pa.moveTo(target_x, target_y, duration=config['delays']['move_duration'])
       pa.click()
       
       pc.copy(message_body)
@@ -148,7 +160,6 @@ def process_messages(messages):
             log_to_backend('send_message', message=f'Error sending message: {message['_id']}')
             return False
           
-          logger.info(f'Message {message['_id']} has been sent to {group} successfully')
           
           #? update message state after sent
           # try:
@@ -157,6 +168,8 @@ def process_messages(messages):
           #   error_msg = f'Error sending request to backend POST api/message/:id/sent'
           #   logger.error(error_msg)
           #   log_to_backend("update message's state", error_msg)
+          
+          logger.info(f'Message [{message['_id']} has been sent')
             
         except Exception as e:
           error_msg = f'Error proceessing message {group}: {str(e)}'
@@ -175,7 +188,7 @@ def process_messages(messages):
 
 def get_messages():
   try:
-    response = requests.get(f'{BACKEND_API}/message/send', timeout=10)
+    response = requests.get(f'{config['backend_api']}/message/send', timeout=10)
     response.raise_for_status()
     messages = response.json()
     return messages
@@ -190,7 +203,7 @@ def main():
   print(f'AUTOMATE SCRIPT on {datetime.now()}')
   
   error_count = 0
-  max_consecutive_errors = 1
+  max_consecutive_errors = config['max_consecutive_errors']
   
   logger.info('Starting Script...')
   while(True):
