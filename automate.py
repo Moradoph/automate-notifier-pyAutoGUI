@@ -8,6 +8,7 @@ import os
 import sys
 import json
 from datetime import datetime
+import platform
 
 def load_config():
   config_path = os.getenv('CONFIG_PATH', './config.json')
@@ -51,17 +52,26 @@ def log_to_backend(action, message=None):
     
 def find_line_window():
   try:
-    windows = [w for w in pygetwindow.getWindowsWithTitle(config['target_window']) if w.title == config['target_window']]
-    if windows:
-      win = windows[0]
-      win.activate()
-      # win.maximize()
-      win.restore()
-      time.sleep(1)
-      return win
-    else:
-      logger.warning('LINE window found and activated')
-      return None
+    if config.get('os', 'windows').lower() == 'windows':
+      windows = [w for w in pygetwindow.getWindowsWithTitle(config['target_window']) if w.title == config['target_window']]
+      if windows:
+        win = windows[0]
+        win.activate()
+        win.restore()
+        time.sleep(1)
+        return win
+      else:
+        logger.warning('LINE window not found')
+        return None
+    elif config.get('os', 'windows').lower() == 'linux':
+      import subprocess
+      try:
+        subprocess.run(['wmctrl', '-a', config['target_window']], check=True)
+        time.sleep(1)
+        return True
+      except Exception as e:
+        logger.warning('LINE window not found')
+        return None
   except Exception as e:
     logger.error(f'Error finding LINE window: {str(e)}')
     return None
@@ -158,7 +168,7 @@ def process_messages(messages):
 
           time.sleep(0.6)
 
-          if not search_group(group): #! change later
+          if not search_group(group):
             log_to_backend('search_group', message=f'Error searching group: {group}')
             return False
           
@@ -244,4 +254,3 @@ def main():
             
 if __name__ == '__main__':
   main()
-  

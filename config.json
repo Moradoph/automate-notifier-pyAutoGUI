@@ -5,7 +5,7 @@
     "searchbar_path": "./assets/searchGroup.png",
     "sendingfield_path": "./assets/sendingField.png"
   },
-  "debugged_mode": true,
+  "debugged_mode": false,
   "target_window": "LINE",
   "max_consecutive_errors": 1,
   "delays": {
@@ -19,5 +19,6 @@
     "search_select_y": 81,
     "sendingfield_y": -77
   },
-  "confidence": 0.9
+  "confidence": 0.9,
+  "os": "windows"
 }
