@@ -18,7 +18,7 @@ httpcore==0.9.1
 httptools==0.6.4
 httpx==0.13.3
 hyperframe==5.2.0
-idna==3.10
+idna>=2.8
 iniconfig==2.1.0
 Jinja2==3.1.6
 markdown-it-py==3.0.0
@@ -58,3 +58,4 @@ urllib3==2.5.0
 uvicorn==0.34.2
 watchfiles==1.0.5
 websockets==15.0.1
+python-xlib==0.33

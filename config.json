@@ -1,24 +1,27 @@
 {
-  "backend_api": "http://localhost:6003/api",
+  "backend_api": "http://192.168.1.3:6003/api",
   "assets": {
     "addfriend_path": "./assets/addFriends.png",
     "searchbar_path": "./assets/searchGroup.png",
-    "sendingfield_path": "./assets/sendingField.png"
+    "sendingfield_path": "./assets/sendingField.png",
+    "searchIcon_path": "./assets/searchGroupLinux.png",
+    "sendingfield2_path": "./assets/sendingFieldLinux.png"
   },
-  "debugged_mode": false,
+  "debugged_mode": true,
   "target_window": "LINE",
   "max_consecutive_errors": 1,
   "delays": {
     "main_loop": 15,
     "click_delay": 0.6,
     "search_delay": 0.1,
-    "move_duration": 0.01
+    "move_duration": 0.001
   },
   "offsets": {
     "addfriend_y": 53,
+    "search_select_x": 112,
     "search_select_y": 81,
-    "sendingfield_y": -77
+    "sendingfield_y": -72
   },
   "confidence": 0.9,
-  "os": "windows"
+  "os": "linux"
 }

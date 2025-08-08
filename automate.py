@@ -1,6 +1,5 @@
 import pyautogui as pa
 import pyperclip as pc
-import pygetwindow
 import requests
 import time
 import logging
@@ -9,6 +8,7 @@ import sys
 import json
 from datetime import datetime
 import platform
+import subprocess
 
 def load_config():
   config_path = os.getenv('CONFIG_PATH', './config.json')
@@ -53,6 +53,7 @@ def log_to_backend(action, message=None):
 def find_line_window():
   try:
     if config.get('os', 'windows').lower() == 'windows':
+      import pygetwindow
       windows = [w for w in pygetwindow.getWindowsWithTitle(config['target_window']) if w.title == config['target_window']]
       if windows:
         win = windows[0]
@@ -64,14 +65,46 @@ def find_line_window():
         logger.warning('LINE window not found')
         return None
     elif config.get('os', 'windows').lower() == 'linux':
-      import subprocess
       try:
-        subprocess.run(['wmctrl', '-a', config['target_window']], check=True)
-        time.sleep(1)
-        return True
+        result = subprocess.run(['which', 'wmctrl'], capture_output=True, text=True)
+        if result.returncode != 0:
+          logger.error('wmctrl not found. Please install it: sudo apt-get install wmctrl')
+          return None
+          
+        result = subprocess.run(['wmctrl', '-l'], capture_output=True, text=True)
+        if result.returncode == 0:
+          windows = result.stdout.strip().split('\n')
+          line_window = None
+          for window in windows:
+            if config['target_window'] in window:
+              line_window = window
+              break
+          
+          if line_window:
+            window_id = line_window.split()[0]
+            subprocess.run(['wmctrl', '-i', '-a', window_id], check=True)
+            time.sleep(1)
+            return True
+          else:
+            logger.warning('LINE window not found')
+            return None
+        else:
+          logger.error('Failed to list windows with wmctrl')
+          return None
       except Exception as e:
-        logger.warning('LINE window not found')
-        return None
+        logger.error(f'Error using wmctrl: {str(e)}')
+        try:
+          result = subprocess.run(['which', 'xdotool'], capture_output=True, text=True)
+          if result.returncode != 0:
+            logger.error('xdotool not found. Please install it: sudo apt-get install xdotool')
+            return None
+            
+          subprocess.run(['xdotool', 'search', '--name', config['target_window'], 'windowactivate'], check=True)
+          time.sleep(1)
+          return True
+        except Exception as e2:
+          logger.error(f'Error using xdotool: {str(e2)}')
+          return None
   except Exception as e:
     logger.error(f'Error finding LINE window: {str(e)}')
     return None
@@ -81,6 +114,8 @@ def click_chat():
     location = pa.locateOnScreen(config['assets']['addfriend_path'], confidence=config['confidence'])
     if location:
       center_x, center_y = pa.center(location)
+      pa.moveTo(center_x, center_y, duration=config['delays']['move_duration'])
+      pa.click()
       target_x = center_x
       target_y = center_y + config['offsets']['addfriend_y']
       pa.moveTo(target_x, target_y, duration=config['delays']['move_duration'])
@@ -96,10 +131,15 @@ def click_chat():
 
 def search_group(group_name):
   try:
-    location = pa.locateOnScreen(config['assets']['searchbar_path'], confidence=config['confidence'])
+    location = pa.locateOnScreen(config['assets']['searchIcon_path'], confidence=config['confidence'])
     if location:
       center_x, center_y = pa.center(location)
-      pa.moveTo(center_x, center_y)
+
+      select_x = center_x + config['offsets']['search_select_x']
+      # select_y = center_y + config['offsets']['search_select_y']
+      select_y = center_y
+
+      pa.moveTo(select_x, select_y, duration=config['delays']['move_duration'])
       pa.click()
       
       time.sleep(0.1)
@@ -109,9 +149,9 @@ def search_group(group_name):
       
       time.sleep(0.6)
       
-      select_y = center_y + config['offsets']['search_select_y']
+      select_y = select_y + config['offsets']['search_select_y']
       
-      pa.moveTo(center_x, select_y, duration=config['delays']['move_duration'])
+      pa.moveTo(select_x, select_y, duration=config['delays']['move_duration'])
       pa.click()
       # logger.info(f'Group {group_name} searched succesfully')
       return True
@@ -124,7 +164,7 @@ def search_group(group_name):
 
 def send_message(message_body):
   try:
-    location = pa.locateOnScreen(config['assets']['sendingfield_path'], confidence=config['confidence'])
+    location = pa.locateOnScreen(config['assets']['sendingfield2_path'], confidence=config['confidence'])
     if location:
       center_x, center_y = pa.center(location)
       
@@ -176,8 +216,6 @@ def process_messages(messages):
             log_to_backend('send_message', message=f'Error sending message: {message['_id']}')
             return False
           
-          
-          #? update message state after sent
           if not config['debugged_mode']:
             try:
               response = requests.post(f'{config['backend_api']}/message/{message['_id']}/sent')
@@ -193,14 +231,20 @@ def process_messages(messages):
           logger.error(error_msg)
           log_to_backend('process_message', error_msg)
           continue
-        
-    win.minimize()
+    
+    if config.get('os', 'windows').lower() == 'linux':
+      try:
+        subprocess.run(['wmctrl', '-r', config['target_window'], '-b', 'add,hidden'], check=False)
+      except:
+        pass
+    else:
+      win.minimize()
     return True
   
   except Exception as e:
     error_msg = f'Unexpected error in process_messages: {str(e)}'
     logger.error(error_msg)
-    log_to_backend
+    log_to_backend('process_message', error_msg)
     return False
 
 def get_messages():
