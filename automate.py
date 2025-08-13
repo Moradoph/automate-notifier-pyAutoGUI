@@ -180,7 +180,7 @@ def process_messages(messages):
           #? update message state after sent
           if not config['debugged_mode']:
             try:
-              response = requests.post(f'{config['backend_api']}/message/{message['_id']}/sent')
+              response = requests.put(f'{config['backend_api']}/message/{message['_id']}/sent')
             except requests.exceptions.RequestException as e:
               error_msg = f'Error sending request to backend POST api/message/:id/sent'
               logger.error(error_msg)

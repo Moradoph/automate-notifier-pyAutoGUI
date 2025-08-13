@@ -1,11 +1,11 @@
 {
-  "backend_api": "http://localhost:6003/api",
+  "backend_api": "http://192.168.1.3:6003/api",
   "assets": {
     "addfriend_path": "./assets/addFriends.png",
     "searchbar_path": "./assets/searchGroup.png",
     "sendingfield_path": "./assets/sendingField.png"
   },
-  "debugged_mode": false,
+  "debugged_mode": true,
   "target_window": "LINE",
   "max_consecutive_errors": 1,
   "delays": {
