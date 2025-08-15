@@ -24,6 +24,19 @@ def load_config():
     logger.error(f'Invalid JSON in config file: {e}')
     sys.exit(1)
 
+def resource_path(relative_path):
+    """ Get absolute path to resource, works for dev and PyInstaller """
+    try:
+        # PyInstaller สร้าง temp folder ที่ _MEIPASS
+        base_path = sys._MEIPASS
+    except AttributeError:
+        base_path = os.path.abspath(".")
+    return os.path.join(base_path, relative_path)
+
+addfriend_img = resource_path("assets/addFriends.png")
+searchbar_img = resource_path("assets/searchGroup.png")
+sendingfield_img = resource_path("assets/sendingField.png")
+
 pa.FAILSAFE = False
 pa.PAUSE = 0.1
 config = load_config()
@@ -78,7 +91,7 @@ def find_line_window():
 
 def click_chat():
   try:
-    location = pa.locateOnScreen(config['assets']['addfriend_path'], confidence=config['confidence'])
+    location = pa.locateOnScreen(addfriend_img, confidence=config['confidence'])
     if location:
       center_x, center_y = pa.center(location)
       target_x = center_x
@@ -96,7 +109,7 @@ def click_chat():
 
 def search_group(group_name):
   try:
-    location = pa.locateOnScreen(config['assets']['searchbar_path'], confidence=config['confidence'])
+    location = pa.locateOnScreen(searchbar_img, confidence=config['confidence'])
     if location:
       center_x, center_y = pa.center(location)
       pa.moveTo(center_x, center_y)
@@ -124,7 +137,7 @@ def search_group(group_name):
 
 def send_message(message_body):
   try:
-    location = pa.locateOnScreen(config['assets']['sendingfield_path'], confidence=config['confidence'])
+    location = pa.locateOnScreen(sendingfield_img, confidence=config['confidence'])
     if location:
       center_x, center_y = pa.center(location)
       
@@ -160,17 +173,19 @@ def process_messages(messages):
       for group in message['group']:
         try: 
           if config['debugged_mode']:
-            group = '[TESTING]'
+            group = config['debugged_group']
             
           if not click_chat():
             log_to_backend('click_chat', message='Error Clicking Chat button')
             return False
 
-          time.sleep(0.6)
+          time.sleep(0.5)
 
           if not search_group(group):
             log_to_backend('search_group', message=f'Error searching group: {group}')
             return False
+          
+          time.sleep(0.5)
           
           if not send_message(message['body']):
             log_to_backend('send_message', message=f'Error sending message: {message['_id']}')
@@ -192,9 +207,18 @@ def process_messages(messages):
           error_msg = f'Error proceessing message {group}: {str(e)}'
           logger.error(error_msg)
           log_to_backend('process_message', error_msg)
-          continue
+          continue 
         
-    win.minimize()
+    if not click_chat():
+      log_to_backend('click_chat', message='Error Clicking Chat button')
+      return False
+
+    time.sleep(0.5)
+
+    if not search_group(config['debugged_group']):
+      log_to_backend('search_group', message=f'Error searching group: {group}')
+      return False
+    
     return True
   
   except Exception as e:
@@ -223,6 +247,8 @@ def main():
   max_consecutive_errors = config['max_consecutive_errors']
   
   logger.info('Starting Script...')
+  if config['debugged_mode']:
+    logger.info('Running on Debugging Mode')
   while(True):
     try: 
       messages = get_messages()
@@ -251,6 +277,6 @@ def main():
       if error_count >= max_consecutive_errors:
         logger.critical(f'Too many consecutive errors ({error_count}). Stopping script')
         break
-            
+
 if __name__ == '__main__':
   main()

@@ -1,11 +1,7 @@
 {
-  "backend_api": "http://192.168.1.3:6003/api",
-  "assets": {
-    "addfriend_path": "./assets/addFriends.png",
-    "searchbar_path": "./assets/searchGroup.png",
-    "sendingfield_path": "./assets/sendingField.png"
-  },
+  "backend_api": "http://10.103.209.200/automate/v1/api",
   "debugged_mode": true,
+  "debugged_group": "[TESTING]",
   "target_window": "LINE",
   "max_consecutive_errors": 1,
   "delays": {

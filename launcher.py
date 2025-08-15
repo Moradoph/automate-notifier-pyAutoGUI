@@ -3,9 +3,15 @@ from tkinter import messagebox
 import json
 import subprocess
 import os
+import sys
 
-CONFIG_PATH = './config.json'
-SCRIPT_PATH = './automate.py'
+if getattr(sys, 'frozen', False): 
+    BASE_DIR = os.path.dirname(sys.executable)
+else: 
+    BASE_DIR = os.path.abspath(".")
+
+CONFIG_PATH = os.path.join(BASE_DIR, "config.json")
+SCRIPT_PATH = os.path.join(BASE_DIR, "automate.exe")
 
 def load_config():
     with open(CONFIG_PATH, 'r', encoding='utf-8') as f:
@@ -17,13 +23,13 @@ def save_config(config):
 
 def start_script():
     global proc
-    proc = subprocess.Popen(['python', SCRIPT_PATH])
+    proc = subprocess.Popen([SCRIPT_PATH])
 
 def stop_script():
     global proc
     if proc and proc.poll() is None:
-        proc.terminate()
-        messagebox.showinfo("Script Stopped", "Automate script ถูกหยุดแล้ว")
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)])
+        messagebox.showinfo("Script Stopped", "Automate.exe was stopped")
 
 def restart_script():
     stop_script()
@@ -72,7 +78,5 @@ tk.Button(
 ).pack(side="left", padx=10, ipadx=10, ipady=10, fill="x", expand=True)
 
 proc = None
-
-start_script()
 
 root.mainloop()
